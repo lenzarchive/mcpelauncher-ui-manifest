@@ -1,5 +1,8 @@
 name: windows-ui
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-port]
 jobs:
   build:
     runs-on: windows-latest
