@@ -42,6 +42,7 @@ jobs:
         run: |
           trap 'echo "::error title=pkg::line $LINENO: $BASH_COMMAND"' ERR
           mkdir dist
+          cp /ucrt64/etc/ssl/certs/ca-bundle.crt dist/
           cp build/mcpelauncher-ui-qt/mcpelauncher-ui-qt.exe dist/
           cp build/playdl-signin-ui-qt/playdl-signin-ui-qt.exe dist/ 2>/dev/null || true
           cp build/google-play-api/gplaydl.exe dist/ 2>/dev/null || true
