@@ -23,7 +23,11 @@ set(DEB_OS_NAME "none" CACHE STRING "Specifies the target OS for building the de
 mark_as_advanced(DEB_OS_NAME)
 
 add_subdirectory(file-util)
+if(WIN32)
+add_subdirectory(axml-parser EXCLUDE_FROM_ALL)
+else()
 add_subdirectory(axml-parser)
+endif()
 add_subdirectory(mcpelauncher-apkinfo)
 add_subdirectory(mcpelauncher-common)
 add_subdirectory(mcpelauncher-extract)
