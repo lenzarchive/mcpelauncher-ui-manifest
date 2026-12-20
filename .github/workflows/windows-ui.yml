@@ -35,6 +35,6 @@ jobs:
           submodules: recursive
       - name: Build
         run: |
-          rep() { echo "::error title=$1::$((grep -E 'FAILED|error|fatal|undefined' $2 | grep -v '^FAILED' | head -12 | cut -c1-380; tail -n 5 $2) | cut -c1-220 | sed 's/$/%0A/' | tr -d '\n')"; }
+          rep() { echo "::error title=$1::$((grep -E 'FAILED|error|fatal|undefined' $2 | grep -v '^FAILED' | head -12 | cut -c1-380; tail -n 5 $2; grep -o 'relocation truncated.*' $2 | sort -u | head -3; grep -m1 -A3 'gplayapi.a' $2 | tail -3 | cut -c1-400; ld --version | head -1) | cut -c1-220 | sed 's/$/%0A/' | tr -d '\n')"; }
           cmake -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DUSE_WEBENGINE=OFF -DLAUNCHER_ENABLE_GLFW=OFF -DENABLE_APPIMAGE_UPDATE_CHECK=OFF > cfg.log 2>&1 || { rep configure cfg.log; exit 1; }
           cmake --build build -j2 -- -k 0 > bld.log 2>&1 || { rep build bld.log; exit 1; }
