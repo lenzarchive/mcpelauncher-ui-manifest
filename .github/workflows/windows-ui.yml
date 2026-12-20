@@ -47,7 +47,16 @@ jobs:
           ldd dist/mcpelauncher-ui-qt.exe | awk '/ucrt64/{print $3}' | sort -u | xargs -r cp -t dist/
           W=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)
           if [ -n "$W" ]; then "$W" --qmldir mcpelauncher-ui-qt --no-translations dist/mcpelauncher-ui-qt.exe > dep.log 2>&1 || echo "::warning title=windeployqt::$(tail -n 6 dep.log | sed 's/$/%0A/' | tr -d '\n' | cut -c1-700)"; else echo "::warning title=windeployqt::not found"; fi
-          echo "::notice title=dist::$(du -sh dist | cut -f1) $(ls dist | wc -l) files; platforms: $(ls dist/platforms 2>/dev/null | tr '\n' ' '); exe: $(ls dist/*.exe | xargs -n1 basename | tr '\n' ' ')"
+          QML=$(find /ucrt64/share/qt6 /ucrt64/lib/qt6 -maxdepth 1 -type d -name qml 2>/dev/null | head -1)
+          PL=$(find /ucrt64/share/qt6 /ucrt64/lib/qt6 -maxdepth 1 -type d -name plugins 2>/dev/null | head -1)
+          echo "::notice title=qtdirs::QML=$QML PL=$PL"
+          mkdir -p dist/qml && cp -r "$QML"/. dist/qml/
+          cp -rn "$PL"/. dist/
+          printf '[Paths]\nQml2Imports = qml\n' > dist/qt.conf
+          for i in 1 2; do
+            find dist -name '*.dll' | while read f; do ldd "$f" 2>/dev/null | awk '/ucrt64/{print $3}'; done | sort -u | xargs -r cp -n -t dist/
+          done
+          echo "::notice title=dist::$(du -sh dist | cut -f1) $(ls dist | wc -l) files; platforms: $(ls dist/platforms 2>/dev/null | tr '\n' ' ') qml: $(ls dist/qml | head -30 | tr '\n' ' ') QtQuick/Controls: $(ls dist/qml/QtQuick/Controls 2>/dev/null | head -5 | tr '\n' ' '); exe: $(ls dist/*.exe | xargs -n1 basename | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
           name: mcpelauncher-ui-windows
