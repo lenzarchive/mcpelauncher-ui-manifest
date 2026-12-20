@@ -64,3 +64,81 @@ jobs:
         with:
           name: mcpelauncher-ui-windows
           path: dist
+  client:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-zlib
+            mingw-w64-x86_64-sdl3
+            mingw-w64-x86_64-angleproject
+            mingw-w64-x86_64-curl
+            mingw-w64-x86_64-openssl
+      - uses: actions/checkout@v4
+        with:
+          repository: lenzarchive/mcpelauncher-win-build
+          ref: main
+          submodules: recursive
+      - name: Build
+        run: |
+          rep() { echo "::error title=$1::$((grep -E 'FAILED|error|fatal|undefined' $2 | grep -v '^FAILED' | head -12 | cut -c1-380; tail -n 5 $2) | cut -c1-220 | sed 's/$/%0A/' | tr -d '\n')"; }
+          cmake -S . -B build -G Ninja > cfg.log 2>&1 || { rep configure cfg.log; exit 1; }
+          cmake --build build > bld.log 2>&1 || { rep build bld.log; exit 1; }
+      - name: Package
+        run: |
+          trap 'echo "::error title=pkg::line $LINENO: $BASH_COMMAND"' ERR
+          mkdir dist
+          f=$(find build -name 'mcpelauncher-client*.exe' | head -1)
+          cp "$f" dist/mcpelauncher-client.exe
+          cp /mingw64/bin/libEGL.dll /mingw64/bin/libGLESv2.dll dist/ 2>/dev/null || true
+          cp /mingw64/etc/ssl/certs/ca-bundle.crt dist/ 2>/dev/null || true
+          for i in 1 2; do
+            find dist -name '*.dll' -o -name '*.exe' | while read f; do ldd "$f" 2>/dev/null | awk '/mingw64/{print $3}'; done | sort -u | xargs -r cp -n -t dist/
+          done
+          echo "::notice title=client::$(du -sh dist | cut -f1) $(ls dist | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpelauncher-client-windows
+          path: dist
+  installer:
+    needs: [build, client]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpelauncher-ui-windows
+          path: stage
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpelauncher-client-windows
+          path: stage/client
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          if (-not (Test-Path $iscc)) { Write-Host "::error title=inno::ISCC not found"; exit 1 }
+          $out = & $iscc "/DStageDir=$PWD\stage" "/DOutDir=$PWD\out" "/DAppVersion=1.0.${{ github.run_number }}" installer\windows.iss 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            $m = (($out -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 8) -join '%0A'
+            Write-Host "::error title=inno::$m"
+            exit 1
+          }
+          Write-Host "::notice title=installer::$((Get-ChildItem out | ForEach-Object { $_.Name + ' ' + [math]::Round($_.Length/1MB,1) + 'MB' }) -join ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpelauncher-windows-installer
+          path: out
