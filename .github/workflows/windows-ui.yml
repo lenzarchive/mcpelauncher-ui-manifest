@@ -38,3 +38,17 @@ jobs:
           rep() { echo "::error title=$1::$((grep -E 'FAILED|error|fatal|undefined' $2 | grep -v '^FAILED' | head -12 | cut -c1-380; tail -n 5 $2; grep -o 'relocation truncated.*' $2 | sort -u | head -3; grep -m1 -A3 'gplayapi.a' $2 | tail -3 | cut -c1-400; ld --version | head -1) | cut -c1-220 | sed 's/$/%0A/' | tr -d '\n')"; }
           cmake -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DUSE_WEBENGINE=OFF -DLAUNCHER_ENABLE_GLFW=OFF -DENABLE_APPIMAGE_UPDATE_CHECK=OFF > cfg.log 2>&1 || { rep configure cfg.log; exit 1; }
           cmake --build build -j2 -- -k 0 > bld.log 2>&1 || { rep build bld.log; exit 1; }
+      - name: Package
+        run: |
+          mkdir dist
+          cp build/mcpelauncher-ui-qt/mcpelauncher-ui-qt.exe dist/
+          cp build/playdl-signin-ui-qt/playdl-signin-ui-qt.exe dist/ 2>/dev/null || true
+          cp build/google-play-api/gplaydl.exe dist/ 2>/dev/null || true
+          ldd dist/mcpelauncher-ui-qt.exe | awk '/ucrt64/{print $3}' | sort -u | xargs -r cp -t dist/
+          W=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)
+          if [ -n "$W" ]; then "$W" --qmldir mcpelauncher-ui-qt --no-translations dist/mcpelauncher-ui-qt.exe > dep.log 2>&1 || echo "::warning title=windeployqt::$(tail -n 6 dep.log | sed 's/$/%0A/' | tr -d '\n' | cut -c1-700)"; else echo "::warning title=windeployqt::not found"; fi
+          echo "::notice title=dist::$(du -sh dist | cut -f1) $(ls dist | wc -l) files; platforms: $(ls dist/platforms 2>/dev/null | tr '\n' ' '); exe: $(ls dist/*.exe | xargs -n1 basename | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpelauncher-ui-windows
+          path: dist
