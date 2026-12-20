@@ -48,8 +48,8 @@ jobs:
           ldd dist/mcpelauncher-ui-qt.exe | awk '/ucrt64/{print $3}' | sort -u | xargs -r cp -t dist/
           W=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)
           if [ -n "$W" ]; then "$W" --qmldir mcpelauncher-ui-qt --no-translations dist/mcpelauncher-ui-qt.exe > dep.log 2>&1 || echo "::warning title=windeployqt::$(tail -n 6 dep.log | sed 's/$/%0A/' | tr -d '\n' | cut -c1-700)"; else echo "::warning title=windeployqt::not found"; fi
-          QML=$(find /ucrt64/share/qt6 /ucrt64/lib/qt6 -maxdepth 1 -type d -name qml 2>/dev/null | head -1)
-          PL=$(find /ucrt64/share/qt6 /ucrt64/lib/qt6 -maxdepth 1 -type d -name plugins 2>/dev/null | head -1)
+          QML=$(find /ucrt64 -maxdepth 4 -type d -name qml -path '*qt6*' 2>/dev/null | head -1 || true)
+          PL=$(find /ucrt64 -maxdepth 4 -type d -name plugins -path '*qt6*' 2>/dev/null | head -1 || true)
           echo "::notice title=qtdirs::QML=$QML PL=$PL"
           mkdir -p dist/qml && cp -r "$QML"/. dist/qml/
           cp -rn "$PL"/. dist/
