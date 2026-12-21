@@ -99,6 +99,9 @@ jobs:
           mkdir dist
           f=$(find build -name 'mcpelauncher-client*.exe' | head -1)
           cp "$f" dist/mcpelauncher-client.exe
+          for n in msa-daemon.exe msa-ui-qt.exe WebView2Loader.dll; do
+            cp "$(find build -name $n | head -1)" dist/
+          done
           cp /mingw64/bin/libEGL.dll /mingw64/bin/libGLESv2.dll dist/ 2>/dev/null || true
           cp /mingw64/etc/ssl/certs/ca-bundle.crt dist/ 2>/dev/null || true
           for i in 1 2; do
